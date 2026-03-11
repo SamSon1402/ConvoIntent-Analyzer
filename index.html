@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ConvoIntent-Analyzer — Real-Time Conversational Intent Intelligence | Lemrock</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --lem-blue: #3b82f6;
+            --lem-indigo: #6366f1;
+            --lem-violet: #8b5cf6;
+            --lem-cyan: #06b6d4;
+            --lem-emerald: #10b981;
+            --lem-amber: #f59e0b;
+            --lem-rose: #f43f5e;
+            --lem-orange: #f97316;
+            --bg-0: #030712;
+            --bg-1: #0a0f1e;
+            --bg-2: #111827;
+            --bg-3: #1f2937;
+            --text-0: #f9fafb;
+            --text-1: #d1d5db;
+            --text-2: #9ca3af;
+            --text-3: #6b7280;
+            --border: rgba(255,255,255,0.08);
+            --grad: linear-gradient(135deg, var(--lem-blue), var(--lem-indigo), var(--lem-violet));
+        }
+        * { margin:0; padding:0; box-sizing:border-box; }
+        body {
+            font-family: 'Outfit', sans-serif;
+            background: var(--bg-0);
+            color: var(--text-0);
+            min-height: 100vh;
+            background-image:
+                radial-gradient(ellipse at 20% 80%, rgba(99,102,241,0.08) 0%, transparent 50%),
+                radial-gradient(ellipse at 80% 20%, rgba(59,130,246,0.06) 0%, transparent 50%);
+        }
+
+        /* ── HEADER ── */
+        .header {
+            background: rgba(10,15,30,0.85);
+            backdrop-filter: blur(24px);
+            border-bottom: 1px solid var(--border);
+            padding: 0.65rem 2rem;
+            position: sticky; top:0; z-index:100;
+        }
+        .header-inner { max-width:1900px; margin:0 auto; display:flex; justify-content:space-between; align-items:center; }
+        .logo { display:flex; align-items:center; gap:0.7rem; }
+        .logo-mark {
+            width:42px; height:42px; border-radius:10px;
+            background: var(--grad);
+            display:flex; align-items:center; justify-content:center;
+            font-size:1.2rem; position:relative;
+        }
+        .logo-mark::after { content:''; position:absolute; inset:-3px; border-radius:13px; background:var(--grad); z-index:-1; opacity:0.45; filter:blur(10px); }
+        .logo-name { font-size:1.35rem; font-weight:800; background:var(--grad); -webkit-background-clip:text; -webkit-text-fill-color:transparent; }
+        .logo-sub { font-size:0.55rem; color:var(--text-3); letter-spacing:3px; text-transform:uppercase; font-weight:500; }
+        .badges { display:flex; gap:0.35rem; flex-wrap:wrap; }
+        .badge { background:var(--bg-2); border:1px solid var(--border); padding:0.3rem 0.65rem; border-radius:6px; font-size:0.6rem; color:var(--text-2); font-family:'JetBrains Mono',monospace; }
+        .badge.live { background:rgba(16,185,129,0.12); border-color:var(--lem-emerald); color:var(--lem-emerald); }
+        .badge.live::before { content:''; display:inline-block; width:6px; height:6px; background:var(--lem-emerald); border-radius:50%; margin-right:5px; animation:pulse 1.4s ease-in-out infinite; }
+        @keyframes pulse { 0%,100%{opacity:1;} 50%{opacity:0.4;} }
+
+        /* ── MAIN ── */
+        .main { max-width:1900px; margin:0 auto; padding:1.25rem 2rem; }
+        .hero { text-align:center; margin-bottom:1.25rem; }
+        .hero h1 { font-size:2rem; font-weight:900; background:var(--grad); -webkit-background-clip:text; -webkit-text-fill-color:transparent; margin-bottom:0.3rem; }
+        .hero p { color:var(--text-2); font-size:0.9rem; }
+
+        /* ── KPI ROW ── */
+        .kpi-row { display:grid; grid-template-columns:repeat(5,1fr); gap:0.75rem; margin-bottom:1.25rem; }
+        @media(max-width:1100px){ .kpi-row{grid-template-columns:repeat(3,1fr);} }
+        .kpi {
+            background:var(--bg-1); border:1px solid var(--border); border-radius:14px;
+            padding:1rem 1.15rem; position:relative; overflow:hidden;
+        }
+        .kpi::before { content:''; position:absolute; top:0; left:0; right:0; height:3px; background:var(--grad); opacity:0.7; }
+        .kpi-val { font-size:1.6rem; font-weight:800; font-family:'JetBrains Mono',monospace; }
+        .kpi-label { font-size:0.65rem; color:var(--text-3); text-transform:uppercase; letter-spacing:1px; margin-top:0.15rem; }
+        .kpi-delta { font-size:0.65rem; font-family:'JetBrains Mono',monospace; margin-top:0.25rem; }
+        .kpi-delta.up { color:var(--lem-emerald); }
+        .kpi-delta.down { color:var(--lem-rose); }
+
+        /* ── WORKSPACE ── */
+        .workspace { display:grid; grid-template-columns:1fr 400px; gap:1rem; }
+        @media(max-width:1300px){ .workspace{grid-template-columns:1fr;} }
+
+        .card { background:var(--bg-1); border:1px solid var(--border); border-radius:16px; overflow:hidden; }
+        .card-head {
+            padding:0.85rem 1.15rem; border-bottom:1px solid var(--border);
+            display:flex; align-items:center; justify-content:space-between;
+            background:linear-gradient(180deg, rgba(31,41,55,0.5) 0%, transparent 100%);
+        }
+        .card-title { font-size:0.85rem; font-weight:700; display:flex; align-items:center; gap:0.45rem; }
+        .card-body { padding:1.15rem; }
+
+        /* ── LIVE STREAM ── */
+        .stream-container { background:var(--bg-0); border-radius:12px; overflow:hidden; margin-bottom:1rem; }
+        .stream-header { display:flex; justify-content:space-between; align-items:center; padding:0.7rem 1rem; border-bottom:1px solid var(--border); }
+        .stream-title { font-size:0.75rem; font-weight:600; display:flex; align-items:center; gap:0.4rem; }
+        .stream-meta { font-size:0.6rem; color:var(--text-3); font-family:'JetBrains Mono',monospace; }
+        .stream-body { height:320px; overflow-y:auto; padding:0.5rem; }
+
+        .msg-row { display:flex; gap:0.6rem; padding:0.55rem 0.65rem; border-radius:10px; margin-bottom:0.35rem; animation:msgIn 0.35s ease; border-left:3px solid transparent; }
+        .msg-row.purchase { border-left-color:var(--lem-emerald); background:rgba(16,185,129,0.04); }
+        .msg-row.compare { border-left-color:var(--lem-blue); background:rgba(59,130,246,0.04); }
+        .msg-row.browse { border-left-color:var(--lem-amber); background:rgba(245,158,11,0.04); }
+        .msg-row.support { border-left-color:var(--lem-violet); background:rgba(139,92,246,0.04); }
+        .msg-row.abandon { border-left-color:var(--lem-rose); background:rgba(244,63,94,0.04); }
+        @keyframes msgIn { from{opacity:0;transform:translateY(8px);} to{opacity:1;transform:translateY(0);} }
+
+        .msg-avatar { width:32px; height:32px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:0.9rem; flex-shrink:0; }
+        .msg-row.purchase .msg-avatar { background:rgba(16,185,129,0.15); }
+        .msg-row.compare .msg-avatar { background:rgba(59,130,246,0.15); }
+        .msg-row.browse .msg-avatar { background:rgba(245,158,11,0.15); }
+        .msg-row.support .msg-avatar { background:rgba(139,92,246,0.15); }
+        .msg-row.abandon .msg-avatar { background:rgba(244,63,94,0.15); }
+
+        .msg-content { flex:1; min-width:0; }
+        .msg-text { font-size:0.78rem; color:var(--text-1); line-height:1.4; word-wrap:break-word; }
+        .msg-meta { display:flex; gap:0.5rem; margin-top:0.2rem; align-items:center; flex-wrap:wrap; }
+        .msg-tag {
+            font-size:0.58rem; font-family:'JetBrains Mono',monospace;
+            padding:0.15rem 0.45rem; border-radius:4px; font-weight:600;
+        }
+        .msg-row.purchase .msg-tag { background:rgba(16,185,129,0.15); color:var(--lem-emerald); }
+        .msg-row.compare .msg-tag { background:rgba(59,130,246,0.15); color:var(--lem-blue); }
+        .msg-row.browse .msg-tag { background:rgba(245,158,11,0.15); color:var(--lem-amber); }
+        .msg-row.support .msg-tag { background:rgba(139,92,246,0.15); color:var(--lem-violet); }
+        .msg-row.abandon .msg-tag { background:rgba(244,63,94,0.15); color:var(--lem-rose); }
+        .msg-conf { font-size:0.6rem; font-family:'JetBrains Mono',monospace; color:var(--text-3); }
+        .msg-brand { font-size:0.6rem; color:var(--text-3); }
+
+        /* ── CONTROLS ── */
+        .controls { display:flex; gap:0.5rem; margin-bottom:1rem; }
+        .ctrl-btn {
+            flex:1; padding:0.7rem; background:var(--bg-3); border:1px solid var(--border);
+            border-radius:10px; color:var(--text-0); font-family:'Outfit',sans-serif;
+            font-size:0.78rem; font-weight:600; cursor:pointer; transition:all 0.25s;
+            display:flex; align-items:center; justify-content:center; gap:0.4rem;
+        }
+        .ctrl-btn:hover { border-color:var(--lem-blue); background:rgba(59,130,246,0.1); }
+        .ctrl-btn.active { border-color:var(--lem-blue); background:rgba(59,130,246,0.18); color:var(--lem-blue); }
+
+        /* ── INTENT DISTRIBUTION ── */
+        .dist-section { background:var(--bg-2); border-radius:12px; padding:1rem; }
+        .dist-title { font-size:0.78rem; font-weight:600; margin-bottom:0.75rem; }
+        .dist-bar-row { display:flex; align-items:center; gap:0.6rem; margin-bottom:0.5rem; }
+        .dist-label { font-size:0.68rem; width:80px; color:var(--text-2); }
+        .dist-track { flex:1; height:22px; background:var(--bg-0); border-radius:6px; overflow:hidden; position:relative; }
+        .dist-fill { height:100%; border-radius:6px; transition:width 0.6s ease; display:flex; align-items:center; padding-left:0.5rem; }
+        .dist-fill span { font-size:0.6rem; font-family:'JetBrains Mono',monospace; font-weight:600; color:white; }
+        .dist-fill.purchase { background:linear-gradient(90deg,var(--lem-emerald),#34d399); }
+        .dist-fill.compare { background:linear-gradient(90deg,var(--lem-blue),#60a5fa); }
+        .dist-fill.browse { background:linear-gradient(90deg,var(--lem-amber),#fbbf24); }
+        .dist-fill.support { background:linear-gradient(90deg,var(--lem-violet),#a78bfa); }
+        .dist-fill.abandon { background:linear-gradient(90deg,var(--lem-rose),#fb7185); }
+
+        /* ── SIDEBAR SECTIONS ── */
+        .sidebar { display:flex; flex-direction:column; gap:1rem; }
+
+        /* Brand heatmap */
+        .brand-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:0.4rem; }
+        .brand-cell {
+            background:var(--bg-2); border-radius:8px; padding:0.6rem; text-align:center;
+            border:1px solid var(--border); transition:all 0.3s; cursor:default;
+        }
+        .brand-cell:hover { border-color:var(--lem-blue); transform:translateY(-1px); }
+        .brand-name { font-size:0.65rem; font-weight:600; margin-bottom:0.15rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        .brand-count { font-size:1rem; font-weight:800; font-family:'JetBrains Mono',monospace; }
+        .brand-delta { font-size:0.55rem; font-family:'JetBrains Mono',monospace; }
+
+        /* Conversion funnel */
+        .funnel { display:flex; flex-direction:column; gap:0.35rem; }
+        .funnel-step { display:flex; align-items:center; gap:0.6rem; }
+        .funnel-bar-wrap { flex:1; height:28px; background:var(--bg-0); border-radius:6px; overflow:hidden; position:relative; }
+        .funnel-bar { height:100%; border-radius:6px; display:flex; align-items:center; padding-left:0.6rem; transition:width 0.8s ease; }
+        .funnel-bar span { font-size:0.6rem; font-weight:600; font-family:'JetBrains Mono',monospace; color:white; }
+        .funnel-label { font-size:0.65rem; width:70px; color:var(--text-2); text-align:right; }
+
+        /* Top queries */
+        .query-list { display:flex; flex-direction:column; gap:0.35rem; }
+        .query-item {
+            display:flex; justify-content:space-between; align-items:center;
+            padding:0.55rem 0.75rem; background:var(--bg-2); border-radius:8px;
+            border:1px solid var(--border); transition:all 0.3s;
+        }
+        .query-item:hover { border-color:var(--lem-indigo); }
+        .query-text { font-size:0.72rem; color:var(--text-1); }
+        .query-count { font-size:0.65rem; font-family:'JetBrains Mono',monospace; color:var(--lem-cyan); }
+
+        /* ── TOAST ── */
+        .toast {
+            position:fixed; bottom:1.5rem; right:1.5rem; background:var(--bg-1); border:1px solid var(--border);
+            border-radius:12px; padding:0.8rem 1.15rem; display:flex; align-items:center; gap:0.5rem;
+            box-shadow:0 15px 50px rgba(0,0,0,0.6); transform:translateY(100px); opacity:0;
+            transition:all 0.4s cubic-bezier(0.4,0,0.2,1); z-index:1000;
+        }
+        .toast.show { transform:translateY(0); opacity:1; }
+        .toast-icon { font-size:1.2rem; }
+        .toast-title { font-size:0.8rem; font-weight:600; }
+        .toast-msg { font-size:0.65rem; color:var(--text-3); }
+
+        /* ── PROCESSING OVERLAY ── */
+        .overlay { position:fixed; inset:0; background:rgba(3,7,18,0.97); display:none; flex-direction:column; align-items:center; justify-content:center; z-index:1000; }
+        .overlay.active { display:flex; }
+        .spinner { width:80px; height:80px; border:4px solid var(--bg-3); border-top-color:var(--lem-blue); border-right-color:var(--lem-indigo); border-radius:50%; animation:spin 0.9s linear infinite; margin-bottom:1.5rem; }
+        @keyframes spin { to{transform:rotate(360deg);} }
+        .overlay-text { font-size:1rem; font-weight:700; margin-bottom:0.4rem; }
+        .overlay-stage { font-size:0.8rem; color:var(--text-3); font-family:'JetBrains Mono',monospace; margin-bottom:1.2rem; }
+        .progress-track { width:260px; height:4px; background:var(--bg-3); border-radius:2px; overflow:hidden; }
+        .progress-bar { height:100%; background:var(--grad); width:0%; transition:width 0.3s; }
+
+        ::-webkit-scrollbar { width:5px; }
+        ::-webkit-scrollbar-track { background:var(--bg-0); }
+        ::-webkit-scrollbar-thumb { background:var(--bg-3); border-radius:3px; }
+    </style>
+</head>
+<body>
+
+<header class="header">
+    <div class="header-inner">
+        <div class="logo">
+            <div class="logo-mark">🔮</div>
+            <div>
+                <div class="logo-name">ConvoIntent-Analyzer</div>
+                <div class="logo-sub">Lemrock · Conversational Intelligence</div>
+            </div>
+        </div>
+        <div class="badges">
+            <span class="badge live">Streaming</span>
+            <span class="badge">100M+ events/mo</span>
+            <span class="badge">Intent Classifier v3</span>
+            <span class="badge">&lt;12ms latency</span>
+        </div>
+    </div>
+</header>
+
+<main class="main">
+    <div class="hero">
+        <h1>⚡ Real-Time Conversational Intent Intelligence</h1>
+        <p>Classify purchase, compare, browse, support &amp; abandon intents from 100M+ monthly agentic commerce interactions</p>
+    </div>
+
+    <!-- KPI ROW -->
+    <div class="kpi-row">
+        <div class="kpi">
+            <div class="kpi-val" id="kpiEvents" style="color:var(--lem-blue);">0</div>
+            <div class="kpi-label">Events Processed</div>
+            <div class="kpi-delta up" id="kpiEventsDelta">↑ +0/sec</div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-val" id="kpiPurchase" style="color:var(--lem-emerald);">0%</div>
+            <div class="kpi-label">Purchase Intent Rate</div>
+            <div class="kpi-delta up">↑ vs. baseline</div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-val" id="kpiConversion" style="color:var(--lem-cyan);">0%</div>
+            <div class="kpi-label">Conversion Signal</div>
+            <div class="kpi-delta up">↑ real-time</div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-val" id="kpiLatency" style="color:var(--lem-violet);">—</div>
+            <div class="kpi-label">Avg Latency (ms)</div>
+            <div class="kpi-delta up">↓ target &lt;15ms</div>
+        </div>
+        <div class="kpi">
+            <div class="kpi-val" id="kpiBrands" style="color:var(--lem-amber);">0</div>
+            <div class="kpi-label">Active Brands</div>
+            <div class="kpi-delta up">↑ live</div>
+        </div>
+    </div>
+
+    <!-- WORKSPACE -->
+    <div class="workspace">
+        <div class="card">
+            <div class="card-head">
+                <h3 class="card-title">💬 Live Conversational Stream</h3>
+                <span style="font-size:0.65rem;color:var(--text-3);font-family:'JetBrains Mono',monospace;" id="streamRate">0 msg/s</span>
+            </div>
+            <div class="card-body">
+                <div class="stream-container">
+                    <div class="stream-header">
+                        <span class="stream-title">🌐 Multi-Agent Firehose</span>
+                        <span class="stream-meta">ChatGPT · Claude · Perplexity · Gemini</span>
+                    </div>
+                    <div class="stream-body" id="streamBody">
+                        <div style="color:var(--text-3);font-size:0.8rem;text-align:center;padding:3rem;">
+                            Start the analyzer to see live classified intents
+                        </div>
+                    </div>
+                </div>
+
+                <div class="controls">
+                    <button class="ctrl-btn" id="startBtn" onclick="toggleAnalyzer()">
+                        <span id="startIcon">▶️</span>
+                        <span id="startText">Start Analyzer</span>
+                    </button>
+                    <button class="ctrl-btn" onclick="resetAll()">🔄 Reset</button>
+                    <button class="ctrl-btn" onclick="boostTraffic()">🚀 Boost Traffic</button>
+                    <button class="ctrl-btn" onclick="injectAnomaly()">⚠️ Inject Anomaly</button>
+                </div>
+
+                <div class="dist-section">
+                    <div class="dist-title">📊 Intent Distribution (Real-Time)</div>
+                    <div class="dist-bar-row"><span class="dist-label">Purchase</span><div class="dist-track"><div class="dist-fill purchase" id="distPurchase" style="width:0%"><span>0%</span></div></div></div>
+                    <div class="dist-bar-row"><span class="dist-label">Compare</span><div class="dist-track"><div class="dist-fill compare" id="distCompare" style="width:0%"><span>0%</span></div></div></div>
+                    <div class="dist-bar-row"><span class="dist-label">Browse</span><div class="dist-track"><div class="dist-fill browse" id="distBrowse" style="width:0%"><span>0%</span></div></div></div>
+                    <div class="dist-bar-row"><span class="dist-label">Support</span><div class="dist-track"><div class="dist-fill support" id="distSupport" style="width:0%"><span>0%</span></div></div></div>
+                    <div class="dist-bar-row"><span class="dist-label">Abandon</span><div class="dist-track"><div class="dist-fill abandon" id="distAbandon" style="width:0%"><span>0%</span></div></div></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="sidebar">
+            <div class="card">
+                <div class="card-head"><h3 class="card-title">🏷️ Brand Heatmap</h3></div>
+                <div class="card-body">
+                    <div class="brand-grid" id="brandGrid"></div>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-head"><h3 class="card-title">🔽 Conversion Funnel</h3></div>
+                <div class="card-body">
+                    <div class="funnel" id="funnel">
+                        <div class="funnel-step"><span class="funnel-label">Impression</span><div class="funnel-bar-wrap"><div class="funnel-bar" id="funnelImpression" style="width:0%;background:var(--grad);"><span>0</span></div></div></div>
+                        <div class="funnel-step"><span class="funnel-label">Engage</span><div class="funnel-bar-wrap"><div class="funnel-bar" id="funnelEngage" style="width:0%;background:linear-gradient(90deg,var(--lem-blue),var(--lem-indigo));"><span>0</span></div></div></div>
+                        <div class="funnel-step"><span class="funnel-label">Compare</span><div class="funnel-bar-wrap"><div class="funnel-bar" id="funnelCompare" style="width:0%;background:linear-gradient(90deg,var(--lem-cyan),var(--lem-blue));"><span>0</span></div></div></div>
+                        <div class="funnel-step"><span class="funnel-label">Add to Cart</span><div class="funnel-bar-wrap"><div class="funnel-bar" id="funnelCart" style="width:0%;background:linear-gradient(90deg,var(--lem-emerald),#34d399);"><span>0</span></div></div></div>
+                        <div class="funnel-step"><span class="funnel-label">Purchase</span><div class="funnel-bar-wrap"><div class="funnel-bar" id="funnelPurchase" style="width:0%;background:linear-gradient(90deg,#10b981,#059669);"><span>0</span></div></div></div>
+                    </div>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-head"><h3 class="card-title">🔥 Top Queries</h3><span style="font-size:0.6rem;color:var(--text-3);" id="queryCount">0 tracked</span></div>
+                <div class="card-body">
+                    <div class="query-list" id="queryList">
+                        <div style="color:var(--text-3);font-size:0.75rem;text-align:center;padding:1rem;">Waiting for data...</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<!-- PROCESSING OVERLAY -->
+<div class="overlay" id="overlay">
+    <div class="spinner"></div>
+    <div class="overlay-text">Initializing ConvoIntent-Analyzer...</div>
+    <div class="overlay-stage" id="overlayStage">Connecting to event streams...</div>
+    <div class="progress-track"><div class="progress-bar" id="progressBar"></div></div>
+</div>
+
+<div class="toast" id="toast">
+    <span class="toast-icon" id="toastIcon">✅</span>
+    <div><div class="toast-title" id="toastTitle"></div><div class="toast-msg" id="toastMsg"></div></div>
+</div>
+
+<script>
+let running = false, interval = null, eventCount = 0, msgRate = 0, boosted = false;
+const intentCounts = { purchase:0, compare:0, browse:0, support:0, abandon:0 };
+const funnelCounts = { impression:0, engage:0, compare:0, cart:0, purchase:0 };
+const brandCounts = {};
+const queryCounts = {};
+
+const brands = ['Leroy Merlin','Cdiscount','Maisons du Monde','Darty','Lidl','Rakuten','DIM','Fnac','Decathlon'];
+const agents = ['ChatGPT','Claude','Perplexity','Gemini'];
+
+const intentTemplates = {
+    purchase: [
+        "I want to buy {product} from {brand}, can you add it to my cart?",
+        "Order this {product} for me — {brand} has the best price",
+        "Complete my purchase of the {product} at {brand}",
+        "Buy the {product} at {brand}, ship to Paris 13e",
+        "I'll take the {product} from {brand}, checkout now please",
+    ],
+    compare: [
+        "Compare {product} prices between {brand} and {brand2}",
+        "Which {brand} {product} is better value vs {brand2}?",
+        "Show me {product} options — {brand} vs {brand2} vs {brand3}",
+        "What's the difference between {brand} and {brand2} for {product}?",
+        "Best {product} under €200? Check {brand} and {brand2}",
+    ],
+    browse: [
+        "Show me trending {product} on {brand}",
+        "What's new in {category} at {brand}?",
+        "I'm looking for inspiration — {category} ideas from {brand}",
+        "Browse top rated {product} at {brand}",
+        "What {category} does {brand} have this season?",
+    ],
+    support: [
+        "Where's my {brand} order? It's been 5 days",
+        "I need to return a {product} from {brand}",
+        "Is this {product} from {brand} compatible with my setup?",
+        "{brand} delivery question — can I change the address?",
+        "Does {brand} offer warranty on the {product}?",
+    ],
+    abandon: [
+        "Actually never mind, the {product} at {brand} is too expensive",
+        "I'll think about the {brand} {product} later",
+        "Cancel that — I don't need the {product} from {brand} anymore",
+        "Too many options, I'll decide on the {product} later",
+        "The {brand} shipping costs are too high, forget it",
+    ]
+};
+
+const products = ['robotic vacuum','standing desk','wireless earbuds','espresso machine','smart thermostat','LED grow light','running shoes','air fryer','mechanical keyboard','portable speaker'];
+const categories = ['home decor','electronics','kitchen','garden','sports'];
+
+function pick(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+function pickN(arr,n){ let s=new Set(); while(s.size<Math.min(n,arr.length)) s.add(pick(arr)); return [...s]; }
+
+function genMessage(){
+    const weights = boosted ? [0.35,0.25,0.15,0.10,0.15] : [0.28,0.22,0.25,0.13,0.12];
+    let r=Math.random(), cum=0, intent='browse';
+    const intents=['purchase','compare','browse','support','abandon'];
+    for(let i=0;i<5;i++){ cum+=weights[i]; if(r<cum){intent=intents[i];break;} }
+
+    let tmpl = pick(intentTemplates[intent]);
+    const b = pickN(brands,3);
+    tmpl = tmpl.replace('{brand}',b[0]).replace('{brand2}',b[1]||b[0]).replace('{brand3}',b[2]||b[0]);
+    tmpl = tmpl.replace('{product}',pick(products)).replace('{category}',pick(categories));
+
+    const conf = (78+Math.random()*21).toFixed(1);
+    const agent = pick(agents);
+    return { text:tmpl, intent, confidence:conf, brand:b[0], agent };
+}
+
+function addMsg(msg){
+    const body = document.getElementById('streamBody');
+    if(body.children.length===1 && body.children[0].style) body.innerHTML='';
+
+    const icons = {purchase:'🛒',compare:'⚖️',browse:'👁️',support:'🛠️',abandon:'🚪'};
+    const labels = {purchase:'PURCHASE',compare:'COMPARE',browse:'BROWSE',support:'SUPPORT',abandon:'ABANDON'};
+    const row = document.createElement('div');
+    row.className = 'msg-row '+msg.intent;
+    row.innerHTML = `
+        <div class="msg-avatar">${icons[msg.intent]}</div>
+        <div class="msg-content">
+            <div class="msg-text">${msg.text}</div>
+            <div class="msg-meta">
+                <span class="msg-tag">${labels[msg.intent]}</span>
+                <span class="msg-conf">${msg.confidence}%</span>
+                <span class="msg-brand">via ${msg.agent} · ${msg.brand}</span>
+            </div>
+        </div>`;
+    body.insertBefore(row,body.firstChild);
+    if(body.children.length>50) body.removeChild(body.lastChild);
+
+    // Update counters
+    eventCount++;
+    intentCounts[msg.intent]++;
+    brandCounts[msg.brand] = (brandCounts[msg.brand]||0)+1;
+
+    const q = msg.text.substring(0,45).replace(/[^a-zA-Z0-9 éèê]/g,'').trim();
+    queryCounts[q] = (queryCounts[q]||0)+1;
+
+    // Funnel
+    funnelCounts.impression++;
+    if(msg.intent!=='abandon') funnelCounts.engage++;
+    if(msg.intent==='compare'||msg.intent==='purchase') funnelCounts.compare++;
+    if(msg.intent==='purchase' && Math.random()>0.3) funnelCounts.cart++;
+    if(msg.intent==='purchase' && Math.random()>0.5) funnelCounts.purchase++;
+}
+
+function updateUI(){
+    document.getElementById('kpiEvents').textContent = eventCount.toLocaleString();
+    document.getElementById('kpiEventsDelta').textContent = `↑ +${msgRate}/sec`;
+
+    const total = Object.values(intentCounts).reduce((a,b)=>a+b,0)||1;
+    const pRate = ((intentCounts.purchase/total)*100).toFixed(1);
+    document.getElementById('kpiPurchase').textContent = pRate+'%';
+    document.getElementById('kpiConversion').textContent = ((funnelCounts.purchase/Math.max(funnelCounts.impression,1))*100).toFixed(1)+'%';
+    document.getElementById('kpiLatency').textContent = Math.floor(6+Math.random()*8);
+    document.getElementById('kpiBrands').textContent = Object.keys(brandCounts).length;
+    document.getElementById('streamRate').textContent = msgRate+' msg/s';
+
+    // Distribution
+    ['purchase','compare','browse','support','abandon'].forEach(k=>{
+        const pct = ((intentCounts[k]/total)*100).toFixed(1);
+        const el = document.getElementById('dist'+k.charAt(0).toUpperCase()+k.slice(1));
+        el.style.width = pct+'%';
+        el.querySelector('span').textContent = pct+'%';
+    });
+
+    // Funnel
+    const fMax = funnelCounts.impression||1;
+    ['impression','engage','compare','cart','purchase'].forEach(k=>{
+        const el = document.getElementById('funnel'+k.charAt(0).toUpperCase()+k.slice(1));
+        el.style.width = ((funnelCounts[k]/fMax)*100)+'%';
+        el.querySelector('span').textContent = funnelCounts[k].toLocaleString();
+    });
+
+    // Brands
+    const grid = document.getElementById('brandGrid');
+    const sorted = Object.entries(brandCounts).sort((a,b)=>b[1]-a[1]).slice(0,9);
+    if(sorted.length){
+        grid.innerHTML = sorted.map(([name,count])=>{
+            const heat = Math.min(count/20,1);
+            const color = `rgba(99,102,241,${0.1+heat*0.4})`;
+            return `<div class="brand-cell" style="background:${color}">
+                <div class="brand-name">${name}</div>
+                <div class="brand-count" style="color:hsl(${230-heat*90},80%,65%)">${count}</div>
+            </div>`;
+        }).join('');
+    }
+
+    // Queries
+    const qSorted = Object.entries(queryCounts).sort((a,b)=>b[1]-a[1]).slice(0,8);
+    const ql = document.getElementById('queryList');
+    if(qSorted.length){
+        ql.innerHTML = qSorted.map(([q,c])=>`<div class="query-item"><span class="query-text">${q}...</span><span class="query-count">${c}×</span></div>`).join('');
+        document.getElementById('queryCount').textContent = Object.keys(queryCounts).length+' tracked';
+    }
+}
+
+function toggleAnalyzer(){
+    if(!running) startAnalyzer(); else stopAnalyzer();
+}
+
+function startAnalyzer(){
+    const ov = document.getElementById('overlay');
+    const bar = document.getElementById('progressBar');
+    const stage = document.getElementById('overlayStage');
+    ov.classList.add('active');
+    const stages=['Connecting to event streams...','Loading intent classifier...','Warming up transformer encoder...','Calibrating confidence thresholds...','Syncing brand catalog (60+ brands)...','Starting real-time pipeline...'];
+    let p=0,si=0;
+    const iv=setInterval(()=>{
+        p+=Math.random()*20+8; if(p>100)p=100;
+        bar.style.width=p+'%';
+        const ns=Math.floor((p/100)*stages.length);
+        if(ns!==si&&ns<stages.length){si=ns;stage.textContent=stages[si];}
+        if(p>=100){clearInterval(iv);setTimeout(()=>{ov.classList.remove('active');go();},250);}
+    },90);
+}
+
+function go(){
+    running=true;
+    document.getElementById('startIcon').textContent='⏸️';
+    document.getElementById('startText').textContent='Pause Analyzer';
+    document.getElementById('startBtn').classList.add('active');
+
+    let secCount=0;
+    interval=setInterval(()=>{
+        const n = boosted ? Math.floor(3+Math.random()*5) : Math.floor(1+Math.random()*3);
+        for(let i=0;i<n;i++) addMsg(genMessage());
+        secCount+=n; msgRate=n;
+        updateUI();
+    },400);
+
+    toast('✅','Analyzer Active','Processing conversational events in real-time');
+}
+
+function stopAnalyzer(){
+    running=false;
+    document.getElementById('startIcon').textContent='▶️';
+    document.getElementById('startText').textContent='Resume Analyzer';
+    document.getElementById('startBtn').classList.remove('active');
+    if(interval) clearInterval(interval);
+    msgRate=0;
+    toast('⏸️','Analyzer Paused','Stream processing suspended');
+}
+
+function resetAll(){
+    stopAnalyzer();
+    eventCount=0; msgRate=0; boosted=false;
+    Object.keys(intentCounts).forEach(k=>intentCounts[k]=0);
+    Object.keys(funnelCounts).forEach(k=>funnelCounts[k]=0);
+    Object.keys(brandCounts).forEach(k=>delete brandCounts[k]);
+    Object.keys(queryCounts).forEach(k=>delete queryCounts[k]);
+    document.getElementById('streamBody').innerHTML='<div style="color:var(--text-3);font-size:0.8rem;text-align:center;padding:3rem;">Start the analyzer to see live classified intents</div>';
+    document.getElementById('brandGrid').innerHTML='';
+    document.getElementById('queryList').innerHTML='<div style="color:var(--text-3);font-size:0.75rem;text-align:center;padding:1rem;">Waiting for data...</div>';
+    updateUI();
+    toast('🔄','Reset Complete','All counters cleared');
+}
+
+function boostTraffic(){
+    boosted=!boosted;
+    toast(boosted?'🚀':'📉', boosted?'Traffic Boosted':'Normal Traffic', boosted?'Simulating peak load (5-8× msg/s)':'Returned to normal rate');
+}
+
+function injectAnomaly(){
+    if(!running) return toast('⚠️','Not Running','Start the analyzer first');
+    for(let i=0;i<8;i++){
+        const m=genMessage(); m.intent='abandon'; m.confidence=(92+Math.random()*7).toFixed(1);
+        m.text='[ANOMALY] Sudden abandon spike — '+m.text;
+        addMsg(m);
+    }
+    updateUI();
+    toast('⚠️','Anomaly Injected','8 high-confidence abandon events added');
+}
+
+function toast(icon,title,msg){
+    document.getElementById('toastIcon').textContent=icon;
+    document.getElementById('toastTitle').textContent=title;
+    document.getElementById('toastMsg').textContent=msg;
+    const t=document.getElementById('toast');
+    t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),3000);
+}
+</script>
+</body>
+</html>
